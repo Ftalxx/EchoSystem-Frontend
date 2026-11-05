@@ -41,14 +41,29 @@ services:
       MONGODB_URI: mongodb://mongo:27017/echosystem?replicaSet=rs0
     env_file:
       - ./api/.env
-    volumes:
-      - ./api:/app
-      - api_node_modules:/app/node_modules
+    develop:
+      watch:
+        - action: sync
+          path: ./api
+          target: /app
+          ignore:
+            - node_modules/
+            - .git/
+            - .env*
+            - package.json
+            - package-lock.json
+            - Dockerfile.dev
+        - action: rebuild
+          path: ./api/package.json
+        - action: rebuild
+          path: ./api/package-lock.json
+        - action: rebuild
+          path: ./api/Dockerfile.dev
     depends_on:
-      mongo-init:
-        condition: service_completed_successfully
       mongo:
         condition: service_healthy
+      mongo-init:
+        condition: service_completed_successfully
       db-setup:
         condition: service_completed_successfully
 
@@ -81,7 +96,6 @@ services:
       - ./scripts/init-replica.sh:/scripts/init-replica.sh:ro
     entrypoint: ["bash", "/scripts/init-replica.sh"]
     restart: "no"
-
 
   mailpit:
     image: axllent/mailpit:latest
@@ -127,9 +141,6 @@ services:
     command: ["npm", "run", "db:setup"]
     environment:
       MONGODB_URI: mongodb://mongo:27017/echosystem?replicaSet=rs0
-    volumes:
-      - ./api:/app:ro
-      - api_node_modules:/app/node_modules
     depends_on:
       mongo:
         condition: service_healthy
