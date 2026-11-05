@@ -136,7 +136,6 @@ export function createDeezerService({
     }
   }
 
-  
   async function getTrack(trackId) {
     // Accept only valid numeric Deezer IDs.
     if (typeof trackId !== "string" || !/^[1-9]\d*$/.test(trackId)) {
