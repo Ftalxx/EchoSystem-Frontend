@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { authClient } from "@/lib/auth-client";
 import SongCard from "@/components/songs/SongCard";
+import CommunityScore from "@/components/discover/CommunityScore";
+import { getCommunityRatings, type CommunityRating } from "@/lib/discovery-api";
 import ReviewComposer from "@/components/reviews/ReviewComposer";
 import type { Song, MusicSearchResponse } from "@/types/song";
 
@@ -35,6 +37,36 @@ export default function DiscoverPage() {
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [profileName, setProfileName] = useState<string | null>(null);
   const [reviewSong, setReviewSong] = useState<Song | null>(null);
+  const [communityRatings, setCommunityRatings] = useState<Record<string, CommunityRating>>({});
+  const [ratingsLoading, setRatingsLoading] = useState(false);
+  const [ratingsError, setRatingsError] = useState(false);
+  const [ratingVersion, setRatingVersion] = useState(0);
+
+
+  // load ratings for the tracks currently on screen
+  useEffect(() => {
+    const ids = [...new Set(songs.map((song) => song.trackId))];
+    if (!ids.length) return;
+
+    const controller = new AbortController();
+
+    async function loadRatings() {
+      setRatingsLoading(true);
+      setRatingsError(false);
+
+      try {
+        const results = await getCommunityRatings(ids, controller.signal);
+        if (!controller.signal.aborted) setCommunityRatings(results);
+      } catch {
+        if (!controller.signal.aborted) setRatingsError(true);
+      } finally {
+        if (!controller.signal.aborted) setRatingsLoading(false);
+      }
+    }
+
+    void loadRatings();
+    return () => controller.abort();
+  }, [songs, ratingVersion]);
 
   // search deezer tracks and handle pagination
   const searchSongs = useCallback(async (
@@ -251,6 +283,8 @@ export default function DiscoverPage() {
             <Link href="/" className="text-[#A39AAC] hover:text-[#F0EBF8]">Home</Link>
             <Link href="/discover" className="text-[#D8FF73]">Discover</Link>
             <Link href="/profile" className="text-[#A39AAC] hover:text-[#F0EBF8]">Profile</Link>
+            <Link href="/surprise" className="rounded-full border border-[#D8FF73]/50 bg-[#D8FF73]/10 px-4 py-2 text-sm font-bold text-[#D8FF73] transition hover:bg-[#D8FF73] hover:text-[#0D0B12] hover:shadow-[0_0_20px_#D8FF7355]"><span className="mr-1">✦</span>Echo Shuffle</Link>
+
           </nav>
           <div className="flex items-center gap-3">
             <div className="hidden text-right sm:block">
@@ -362,7 +396,7 @@ export default function DiscoverPage() {
                 <h2 className="text-2xl font-bold md:text-3xl">Discover tracks</h2>
                 <p className="mt-2 text-sm text-[#A39AAC]">Results for &quot;{activeQuery}&quot;</p>
               </div>
-              <span className="rounded-full border border-[#372B50] bg-[#181420] px-3 py-2 text-xs text-[#A39AAC]">Powered by Deezer</span>
+              <div className="flex flex-wrap items-center gap-3"><Link href="/surprise" className="rounded-xl border border-[#D8FF73]/50 bg-[#D8FF73]/10 px-4 py-2 text-xs font-semibold text-[#D8FF73] hover:bg-[#D8FF73]/20">♫ Try Echo Shuffle</Link><span className="rounded-full border border-[#372B50] bg-[#181420] px-3 py-2 text-xs text-[#A39AAC]">Powered by Deezer</span></div>
             </div>
             <div className="space-y-3 rounded-3xl border border-[#372B50] bg-[#181420] p-3 sm:p-5">
               {error && (
@@ -379,6 +413,7 @@ export default function DiscoverPage() {
                   {songs.map((song, index) => (
                     <div key={`${song.provider}-${song.trackId}`} className="space-y-2">
                       <SongCard song={song} index={index} />
+                      <CommunityScore rating={communityRatings[song.trackId]} loading={ratingsLoading} error={ratingsError} />
                       <button type="button" onClick={() => setReviewSong(song)} className="rounded-lg border border-[#514366] bg-[#372B50] px-4 py-2 text-xs font-semibold text-[#D8FF73] hover:border-[#B69AFF]">★ Write a review</button>
                     </div>
                   ))}
@@ -446,7 +481,7 @@ export default function DiscoverPage() {
       {reviewSong && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4" role="dialog" aria-modal="true" aria-label="Write a song review">
           <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-3xl border border-[#514366] bg-[#181420] p-4">
-            <ReviewComposer initialSong={reviewSong} onClose={() => setReviewSong(null)} onCreated={() => setReviewSong(null)} />
+            <ReviewComposer initialSong={reviewSong} onClose={() => setReviewSong(null)} onCreated={() => { setReviewSong(null); setRatingVersion((value) => value + 1); }} />
           </div>
         </div>
       )}

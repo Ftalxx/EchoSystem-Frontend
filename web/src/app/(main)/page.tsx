@@ -176,6 +176,8 @@ export default function HomePage() {
             <Link href="/" aria-current="page" className="font-semibold text-[#D8FF73]">Home</Link>
             <Link href="/discover" className="text-[#A39AAC] transition hover:text-[#F0EBF8]">Discover</Link>
           </nav>
+          <Link href="/surprise" className="rounded-full border border-[#D8FF73]/50 bg-[#D8FF73]/10 px-4 py-2 text-sm font-bold text-[#D8FF73] transition hover:bg-[#D8FF73] hover:text-[#0D0B12] hover:shadow-[0_0_20px_#D8FF7355]"><span className="mr-1">✦</span>Echo Shuffle</Link>
+
           <Link href="/profile" aria-label="View your profile" className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full border border-[#8274B5] bg-[#372B50] text-[#D8FF73] transition hover:border-[#B69AFF]">
             {avatar ? (
               <span className="h-full w-full bg-cover bg-center" role="img" aria-label={`${displayName}'s profile picture`} style={{ backgroundImage: `url(${JSON.stringify(avatar)})` }} />
