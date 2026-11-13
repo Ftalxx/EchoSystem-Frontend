@@ -1,464 +1,278 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { authClient } from "@/lib/auth-client";
-import SongCard from "@/components/songs/SongCard";
-import type { Song, MusicSearchResponse } from "@/types/song";
-
-const genres = [
-  { label: "Indie", query: "indie" },
-  { label: "Electronic", query: "electronic" },
-  { label: "R&B", query: "rnb" },
-  { label: "Rock", query: "rock" },
-  { label: "Hip-hop", query: "hip hop" },
-];
+import ReviewCard from "@/components/reviews/ReviewCard";
+import ReviewComposer from "@/components/reviews/ReviewComposer";
+import { getProfileReviews } from "@/lib/reviews-api";
+import type { Review } from "@/types/review";
 
 const apiURL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
-export default function Home() {
-  const router = useRouter();
+type Profile = {
+  _id: string;
+  displayName?: string;
+  username?: string;
+  avatarUrl?: string | null;
+  bio?: string;
+};
+
+export default function HomePage() {
   const { data: session, isPending } = authClient.useSession();
   const userId = session?.user.id;
-
-  const [query, setQuery] = useState("");
-  const [activeQuery, setActiveQuery] = useState("indie");
-  const [songs, setSongs] = useState<Song[]>([]);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [reviews, setReviews] = useState<Review[]>([]);
   const [loading, setLoading] = useState(true);
-  const [loggingOut, setLoggingOut] = useState(false);
   const [error, setError] = useState("");
-  const [hasMore, setHasMore] = useState(false);
   const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
-  const [profileName, setProfileName] = useState<string | null>(null);
+  const [filter, setFilter] = useState("");
+  const [sort, setSort] = useState("newest");
+  const [showComposer, setShowComposer] = useState(false);
 
-  const searchSongs = useCallback(async (
-    term: string,
-    pageNumber = 1,
-    signal?: AbortSignal
-  ) => {
-    if (pageNumber === 1) {
+  // load the current profile before requesting its reviews
+  useEffect(() => {
+    if (!userId) return;
+
+    const controller = new AbortController();
+
+    async function loadHome() {
       setLoading(true);
-      setSongs([]);
-    } else {
-      setLoadingMore(true);
-    }
-    setError("");
+      setError("");
 
-    try {
-
-      const params = new URLSearchParams({
-        q: term,
-        page: String(pageNumber),
-        limit: "10",
-      });
-
-      const response = await fetch(
-        `${apiURL}/api/music/search?${params.toString()}`,
-        { credentials: "include", signal }
-      );
-
-      if (!response.ok) throw new Error("Music search is unavailable.");
-
-      const data: MusicSearchResponse = await response.json();
-      
-      if (signal?.aborted) return;
-      setSongs((previous) =>
-        pageNumber === 1
-          ? data.tracks
-          : [
-              ...previous,
-              ...data.tracks.filter(
-                (track) => !previous.some((old) => old.trackId === track.trackId)
-              ),
-            ]
-      );
-      
-      setActiveQuery(term);
-      setPage(pageNumber);
-      setHasMore(data.hasMore);
-    
-    } catch (err) {
-      if (signal?.aborted) return;
-      setError(err instanceof Error ? err.message : "Could not load music.");
-    
-    } finally {
-      if (!signal?.aborted) {
-        setLoading(false);
-        setLoadingMore(false);
-      }
-    }
-  }, []);
-
-  // load tracks once a user session is available
-  
-
-  useEffect(() => {
-    if (!userId) return;
-
-    const controller = new AbortController();
-
-    async function loadInitialSongs() {
-      try {
-        const params = new URLSearchParams({
-          q: "indie",
-          page: "1",
-          limit: "10",
-        });
-
-        const response = await fetch(
-          `${apiURL}/api/music/search?${params.toString()}`,
-          {
-            credentials: "include",
-            signal: controller.signal,
-          }
-        );
-
-        if (!response.ok) {
-          throw new Error("Music search is unavailable.");
-        }
-
-        const data: MusicSearchResponse = await response.json();
-
-        if (controller.signal.aborted) return;
-
-        setSongs(data.tracks);
-        setActiveQuery("indie");
-        setPage(1);
-        setHasMore(data.hasMore);
-        setError("");
-      } catch (err) {
-        if (controller.signal.aborted) return;
-
-        setError(
-          err instanceof Error
-            ? err.message
-            : "Could not load music."
-        );
-      } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false);
-        }
-      }
-    }
-
-    void loadInitialSongs();
-
-    return () => controller.abort();
-  }, [userId]);
-
-  // load the actual profile picture and display name from mongo
-  
-  useEffect(() => {
-    if (!userId) return;
-
-    const controller = new AbortController();
-    async function loadProfile() {
       try {
         const response = await fetch(`${apiURL}/api/profile/me`, {
           credentials: "include",
           signal: controller.signal,
         });
-        if (!response.ok) return;
-        const data: {
-          profile?: { avatarUrl?: string; displayName?: string };
-        } = await response.json();
+
+        if (!response.ok) {
+          throw new Error(response.status === 404
+            ? "Complete your profile to start sharing reviews."
+            : "Could not load your profile.");
+        }
+
+        const data: { profile: Profile } = await response.json();
+        const result = await getProfileReviews(data.profile._id, 1, controller.signal);
         if (controller.signal.aborted) return;
-        setAvatarUrl(data.profile?.avatarUrl || null);
-        setProfileName(data.profile?.displayName || null);
-      } catch {
-      
-        // keep the initial as fallback if the profile request fails
+
+        setProfile(data.profile);
+        setReviews(result.reviews);
+        setHasMore(result.hasMore);
+        setPage(1);
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        setError(err instanceof Error ? err.message : "Could not load your reviews.");
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
       }
     }
-    void loadProfile();
+
+    void loadHome();
     return () => controller.abort();
   }, [userId]);
 
-  function handleSearch(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const term = query.trim();
-    if (term) void searchSongs(term);
-  }
+  async function loadMore() {
+    if (!profile || loadingMore) return;
 
-  function chooseGenre(term: string) {
-    setQuery(term);
-    void searchSongs(term);
-  }
+    setLoadingMore(true);
+    setError("");
 
-  async function handleLogout() {
-    setLoggingOut(true);
     try {
-      const result = await authClient.signOut();
-      if (result.error) {
-        setError(result.error.message || "Could not log out");
-        return;
-      }
-      router.replace("/login");
-      router.refresh();
-    } catch {
-      setError("Could not log out");
+      const result = await getProfileReviews(profile._id, page + 1);
+      setReviews((previous) => [
+        ...previous,
+        ...result.reviews.filter((review) => !previous.some((old) => old._id === review._id)),
+      ]);
+      setPage(result.page);
+      setHasMore(result.hasMore);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load more reviews.");
     } finally {
-      setLoggingOut(false);
+      setLoadingMore(false);
     }
   }
 
+  function handleReviewUpdated(updated: Review) {
+    setReviews((previous) => previous.map((review) => review._id === updated._id ? updated : review));
+  }
+
+  function handleReviewDeleted(reviewId: string) {
+    setReviews((previous) => previous.filter((review) => review._id !== reviewId));
+  }
+
+  async function handleReviewCreated() {
+    if (!profile) return;
+
+    setShowComposer(false);
+    setError("");
+
+    try {
+      const result = await getProfileReviews(profile._id);
+      setReviews(result.reviews);
+      setPage(1);
+      setHasMore(result.hasMore);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not refresh reviews.");
+    }
+  }
+
+  const visibleReviews = [...reviews]
+    .filter((review) => review.text.toLowerCase().includes(filter.toLowerCase()))
+    .sort((a, b) => {
+      if (sort === "highest") return b.rating - a.rating;
+      if (sort === "lowest") return a.rating - b.rating;
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    });
+
   if (isPending) {
-    return (
-      <main className="flex min-h-screen items-center justify-center bg-[#0D0B12]">
-        <p className="animate-pulse text-[#B69AFF]">Loading your frequency...</p>
-      </main>
-    );
+    return <main className="flex min-h-screen items-center justify-center bg-[#0D0B12] text-[#B69AFF]">Loading your frequency...</main>;
   }
 
   if (!session) {
     return (
-      <main className="flex min-h-screen items-center justify-center p-6">
+      <main className="flex min-h-screen items-center justify-center bg-[#0D0B12] p-6">
         <div className="w-full max-w-lg rounded-3xl border border-[#372B50] bg-[#181420] p-10 text-center">
-          <div className="mb-4 text-4xl text-[#D8FF73]">◉</div>
-
-          <h1 className="text-4xl font-bold text-[#B69AFF]">EchoSystem</h1>
+          <div className="text-4xl text-[#D8FF73]">◉</div>
+          <h1 className="mt-3 text-4xl font-bold text-[#B69AFF]">EchoSystem</h1>
           <p className="my-6 text-[#A39AAC]">Discover music worth sharing. Your frequency starts here.</p>
-          <Link href="/login" className="auth-button inline-block">Get started</Link>
+          <Link href="/login" className="inline-block rounded-xl bg-[#B69AFF] px-6 py-3 font-semibold text-[#0D0B12] hover:bg-[#D8FF73]">Get started</Link>
         </div>
-
       </main>
     );
   }
 
-  const displayName = profileName || session.user.name || "Listener";
+  const displayName = profile?.displayName || session.user.name || "Listener";
   const initial = displayName.charAt(0).toUpperCase();
-  const profileAvatar = (size: string) => (
-    <span
-      className={`${size} flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#8274B5] bg-[#372B50] font-semibold text-[#D8FF73]`}
-    >
-      {avatarUrl ? (
-        <span
-          className="h-full w-full bg-cover bg-center"
-          role="img"
-          aria-label={`${displayName}'s profile picture`}
-          style={{ backgroundImage: `url(${JSON.stringify(avatarUrl)})` }}
-        />
-      ) : initial}
-    </span>
-  );
+  const avatar = profile?.avatarUrl;
 
   return (
-    <main className="min-h-screen bg-[#0D0B12]">
-      {/* navigation */}
+    <main className="min-h-screen bg-[#0D0B12] text-[#F0EBF8]">
       <header className="sticky top-0 z-30 border-b border-[#372B50] bg-[#0D0B12]/95 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-4 md:px-8">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-5 px-5 py-4 md:px-8">
           <Link href="/" className="flex items-center gap-3 text-xl font-bold tracking-tight text-[#B69AFF]">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#372B50] text-[#D8FF73]">◉</span>
             EchoSystem
           </Link>
-          <nav className="hidden items-center gap-7 text-sm md:flex">
-            <Link href="/" className="text-[#D8FF73]">Home</Link>
-            <a href="#discover" className="text-[#A39AAC] hover:text-[#F0EBF8]">Discover</a>
-            <a href="#community" className="text-[#A39AAC] hover:text-[#F0EBF8]">Community</a>
+          <nav className="flex items-center gap-5 text-sm">
+            <Link href="/" aria-current="page" className="font-semibold text-[#D8FF73]">Home</Link>
+            <Link href="/discover" className="text-[#A39AAC] transition hover:text-[#F0EBF8]">Discover</Link>
           </nav>
-          <div className="flex items-center gap-3">
-            <div className="hidden text-right sm:block">
-              <p className="max-w-36 truncate text-sm font-medium">{displayName}</p>
-              <p className="text-xs text-[#A39AAC]">Your account</p>
-            </div>
-
-            <Link
-              href="/profile"
-              aria-label="View your profile"
-              title="View profile"
-              className="rounded-full transition hover:scale-105 hover:shadow-[0_0_16px_#B69AFF55] focus-visible:outline-2 focus-visible:outline-[#D8FF73]"
-            >
-              {profileAvatar("h-10 w-10")}
-            </Link>
-            <button
-              type="button"
-              onClick={handleLogout}
-              disabled={loggingOut}
-              className="rounded-xl border border-[#514366] px-3 py-2 text-xs text-[#A39AAC] transition hover:bg-[#272134] hover:text-white disabled:opacity-50"
-            >
-              {loggingOut ? "Leaving..." : "Log out"}
-            </button>
-          </div>
-
+          <Link href="/profile" aria-label="View your profile" className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full border border-[#8274B5] bg-[#372B50] text-[#D8FF73] transition hover:border-[#B69AFF]">
+            {avatar ? (
+              <span className="h-full w-full bg-cover bg-center" role="img" aria-label={`${displayName}'s profile picture`} style={{ backgroundImage: `url(${JSON.stringify(avatar)})` }} />
+            ) : initial}
+          </Link>
         </div>
-
       </header>
 
-      <div className="mx-auto max-w-7xl space-y-8 px-5 py-8 md:px-8">
-        {/* hero / amp panel */}
-        <section className="relative overflow-hidden rounded-[30px] border border-[#514366] bg-[#181420] p-6 md:p-10">
-          <div className="pointer-events-none absolute -right-20 -top-28 h-96 w-96 rounded-full bg-[#7B2CBF]/20 blur-3xl" aria-hidden="true" />
-          <div
-            className="pointer-events-none absolute inset-0 opacity-20"
-            style={{
-              backgroundImage: "repeating-linear-gradient(90deg, transparent 0px, transparent 5px, #8274B5 6px, transparent 7px)",
-              maskImage: "linear-gradient(to right, transparent, black)",
-            }}
-            aria-hidden="true"
-          />
-          <div className="relative z-10 max-w-3xl">
-            <div className="mb-5 flex items-center gap-2">
-              <span className="h-2 w-2 rounded-full bg-[#D8FF73] shadow-[0_0_15px_#D8FF73]" />
-              <span className="text-xs font-semibold uppercase tracking-[0.2em] text-[#D8FF73]">Your frequency is live</span>
+      <div className="mx-auto grid max-w-7xl gap-7 px-4 py-7 sm:px-6 lg:grid-cols-[210px_minmax(0,1fr)_280px] lg:px-8">
+        <aside className="hidden lg:block">
+          <div className="sticky top-28 space-y-5">
+            <nav aria-label="Main navigation" className="space-y-2 text-sm">
+              <Link href="/" aria-current="page" className="flex items-center gap-3 rounded-2xl bg-[#372B50] px-4 py-3 font-semibold text-[#D8FF73]">⌂ <span>Home</span></Link>
+              <Link href="/discover" className="flex items-center gap-3 rounded-2xl px-4 py-3 text-[#A39AAC] transition hover:bg-[#181420] hover:text-white">♫ <span>Discover</span></Link>
+              <Link href="/profile" className="flex items-center gap-3 rounded-2xl px-4 py-3 text-[#A39AAC] transition hover:bg-[#181420] hover:text-white">◉ <span>Profile</span></Link>
+            </nav>
+            <button type="button" onClick={() => setShowComposer(true)} className="w-full rounded-2xl bg-[#B69AFF] px-5 py-3 text-center text-sm font-bold text-[#0D0B12] transition hover:bg-[#D8FF73]">+ Write a review</button>
+            <div className="rounded-2xl border border-[#372B50] bg-[#181420] p-4">
+              <p className="text-xs font-semibold uppercase tracking-widest text-[#D8FF73]">Your space</p>
+              <p className="mt-3 truncate font-semibold">{displayName}</p>
+              <p className="mt-1 text-xs text-[#A39AAC]">{profile?.username ? `@${profile.username}` : "Your music profile"}</p>
             </div>
+          </div>
+        </aside>
 
-            <h1 className="max-w-2xl text-4xl font-bold leading-tight tracking-tight md:text-6xl">
-              Find your next <span className="text-[#B69AFF]">obsession.</span>
-            </h1>
-            <p className="mt-5 max-w-xl text-[#A39AAC] md:text-lg">
-              Every song has a story. Explore artists, discover new sounds and find your people.
-            </p>
-            <form onSubmit={handleSearch} className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <div className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl border border-[#514366] bg-[#272134] px-4 focus-within:border-[#B69AFF]">
-                <span className="text-xl text-[#B69AFF]">⌕</span>
-                <input
-                  type="search"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search songs or artists..."
-                  aria-label="Search songs or artists"
-                  className="w-full bg-transparent py-4 text-sm text-[#F0EBF8] outline-none placeholder:text-[#A39AAC]"
-                />
+        <section aria-label="Reviews feed" className="min-w-0 overflow-hidden rounded-3xl border border-[#372B50] bg-[#181420]">
+          <div className="border-b border-[#372B50] px-5 py-6 sm:px-7">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#D8FF73]">Your frequency is live</p>
+            <h1 className="mt-2 text-3xl font-bold tracking-tight">The conversation starts <span className="text-[#B69AFF]">here.</span></h1>
+            <p className="mt-3 text-sm leading-6 text-[#A39AAC]">Your reviews today, the community next. Every song has a story worth sharing.</p>
+          </div>
+
+          <div className="border-b border-[#372B50] px-5 py-5 sm:px-7">
+            {showComposer ? (
+              <ReviewComposer onCreated={() => void handleReviewCreated()} onClose={() => setShowComposer(false)} />
+            ) : (
+              <button type="button" onClick={() => setShowComposer(true)} className="w-full rounded-2xl border border-[#514366] bg-[#272134] px-5 py-4 text-left text-sm text-[#A39AAC] transition hover:border-[#B69AFF]">
+                What have you been listening to? <span className="float-right font-semibold text-[#D8FF73]">+ Review</span>
+              </button>
+            )}
+          </div>
+
+          <div className="border-b border-[#372B50] px-5 py-4 sm:px-7">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-semibold">Your reviews</h2>
+                <p className="mt-1 text-xs text-[#A39AAC]">Community-wide feed needs the backend feed endpoint</p>
               </div>
-
-              <button
-                type="submit"
-                disabled={loading || !query.trim()}
-                className="rounded-2xl bg-[#B69AFF] px-7 py-4 font-semibold text-[#0D0B12] transition hover:bg-[#D8FF73] disabled:opacity-50"
-              >Search music</button>
-            </form>
-            <div className="mt-6 flex flex-wrap items-center gap-2">
-              <span className="mr-2 text-xs text-[#A39AAC]">Explore:</span>
-              {genres.map((genre) => (
-                <button
-                  key={genre.label}
-                  type="button"
-                  onClick={() => chooseGenre(genre.query)}
-                  disabled={loading}
-                  className={`rounded-full border px-4 py-2 text-xs transition disabled:opacity-60 ${
-                    activeQuery === genre.query
-                      ? "border-[#B69AFF] bg-[#372B50] text-[#D8FF73]"
-                      : "border-[#514366] bg-[#272134] text-[#F0EBF8] hover:border-[#B69AFF]"
-                  }`}
-                >{genre.label}</button>
-              ))}
+              <span className="rounded-full bg-[#372B50] px-3 py-1 text-xs text-[#B69AFF]">My activity</span>
             </div>
-
+            <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_155px]">
+              <input type="search" aria-label="Filter reviews" value={filter} onChange={(event) => setFilter(event.target.value)} placeholder="Filter your reviews by text..." className="w-full rounded-xl border border-[#514366] bg-[#272134] px-3 py-2.5 text-sm outline-none focus:border-[#B69AFF]" />
+              <select aria-label="Sort reviews" value={sort} onChange={(event) => setSort(event.target.value)} className="rounded-xl border border-[#514366] bg-[#272134] px-3 py-2.5 text-sm outline-none focus:border-[#B69AFF]">
+                <option value="newest">Newest first</option>
+                <option value="highest">Highest rated</option>
+                <option value="lowest">Lowest rated</option>
+              </select>
+            </div>
           </div>
 
-          <div aria-hidden="true" className="relative mt-9 flex h-12 items-center justify-between gap-1 overflow-hidden border-t border-[#372B50] pt-4">
-            {Array.from({ length: 64 }, (_, i) => (
-              <div
-                key={i}
-                className={`min-w-0.5 flex-1 rounded-full ${i % 9 === 0 ? "bg-[#D8FF73]" : "bg-[#8274B5]"}`}
-                style={{
-                  height: `${5 + Math.abs(Math.sin(i * 0.7) * Math.cos(i * 0.19)) * 30}px`,
-                  opacity: 0.45 + (i % 5) * 0.1,
-                }}
-              />
-            ))}
-          </div>
+          {error && <p role="alert" className="mx-5 mt-5 rounded-xl border border-[#FF719E]/30 bg-[#FF719E]/10 p-4 text-sm text-[#FF719E]">{error}</p>}
 
+          {loading ? (
+            <div className="space-y-4 p-5 sm:p-7" aria-label="Loading reviews">
+              {[1, 2, 3].map((item) => <div key={item} className="h-36 animate-pulse rounded-2xl bg-[#272134]" />)}
+            </div>
+          ) : reviews.length > 0 ? (
+            <>
+              {visibleReviews.length > 0 ? visibleReviews.map((review) => (
+                <ReviewCard key={review._id} review={review} currentProfileId={profile?._id} onUpdated={handleReviewUpdated} onDeleted={handleReviewDeleted} />
+              )) : <p className="p-6 text-sm text-[#A39AAC]">No reviews match your filter.</p>}
+              {hasMore && (
+                <button type="button" disabled={loadingMore} onClick={() => void loadMore()} className="w-full border-t border-[#372B50] px-4 py-5 text-sm font-medium text-[#B69AFF] transition hover:bg-[#272134] disabled:opacity-50">
+                  {loadingMore ? "Loading reviews..." : "Load more reviews"}
+                </button>
+              )}
+            </>
+          ) : !error ? (
+            <div className="px-6 py-16 text-center">
+              <div className="text-4xl text-[#8274B5]">♫</div>
+              <h3 className="mt-4 text-xl font-semibold">No reviews yet</h3>
+              <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-[#A39AAC]">Find a song you love and start sharing what makes it special.</p>
+              <Link href="/discover" className="mt-6 inline-block rounded-xl border border-[#8274B5] px-5 py-3 text-sm font-semibold text-[#B69AFF] hover:bg-[#272134]">Explore music</Link>
+            </div>
+          ) : null}
         </section>
 
-        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
-          {/* music feed */}
-          <section id="discover" className="min-w-0 scroll-mt-24">
-            <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-[#D8FF73]">Music discovery</p>
-                <h2 className="text-2xl font-bold md:text-3xl">Discover tracks</h2>
-                <p className="mt-2 text-sm text-[#A39AAC]">Results for &quot;{activeQuery}&quot;</p>
-              </div>
-
-              <span className="rounded-full border border-[#372B50] bg-[#181420] px-3 py-2 text-xs text-[#A39AAC]">Powered by Deezer</span>
+        <aside className="space-y-5 lg:sticky lg:top-28 lg:self-start">
+          <div className="rounded-3xl border border-[#372B50] bg-[#181420] p-6">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-bold">Your circle</h2>
+              <span className="text-xl text-[#B69AFF]">♡</span>
             </div>
-
-            <div className="space-y-3 rounded-3xl border border-[#372B50] bg-[#181420] p-3 sm:p-5">
-              {error && <div role="alert" className="rounded-xl border border-[#FF719E]/30 bg-[#FF719E]/10 p-4 text-sm text-[#FF719E]">{error}</div>
-}
-              {loading ? (
-                <div className="space-y-3">
-                  {[1, 2, 3, 4].map((item) => <div key={item} className="h-28 animate-pulse rounded-2xl bg-[#272134]" />)}
-                </div>
-
-              ) : songs.length > 0 ? (
-                <>
-                  {songs.map((song, index) => (
-                    <SongCard key={`${song.provider}-${song.trackId}`} song={song} index={index} />
-                  ))}
-                  {hasMore && (
-                    <button
-                      type="button"
-                      disabled={loadingMore}
-                      onClick={() => void searchSongs(activeQuery, page + 1)}
-                      className="mt-4 w-full rounded-xl border border-[#514366] p-3 text-sm text-[#B69AFF] transition hover:bg-[#272134] disabled:opacity-50"
-                    >{loadingMore ? "Loading tracks..." : "Load more tracks"}</button>
-                  )}
-                </>
-              ) : !error ? (
-                <div className="py-14 text-center">
-                  <div className="mb-4 text-4xl text-[#8274B5]">♫</div>
-
-                  <p className="font-medium">No tracks found</p>
-                  <p className="mt-2 text-sm text-[#A39AAC]">Try another artist or genre.</p>
-                </div>
-
-              ) : null}
+            <p className="mt-3 text-sm leading-6 text-[#A39AAC]">Find friends and see what everyone is listening to.</p>
+            <div className="mt-5 rounded-2xl border border-dashed border-[#514366] bg-[#272134]/50 p-4 text-center">
+              <p className="text-sm font-semibold">Friends coming soon</p>
+              <p className="mt-2 text-xs text-[#A39AAC]">Your community will show up here once it&apos;s connected.</p>
             </div>
+          </div>
 
-          </section>
-
-          {/* community sidebar */}
-          <aside id="community" className="space-y-5 scroll-mt-24">
-            <div className="rounded-3xl border border-[#372B50] bg-[#181420] p-6">
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#D8FF73]">Your space</p>
-              <h2 className="mt-3 text-xl font-bold">Hey, {displayName.split(" ")[0]}.</h2>
-              <p className="mt-2 text-sm leading-6 text-[#A39AAC]">Welcome to your music corner. Keep exploring and build your sound.</p>
-              <Link href="/profile" className="mt-5 flex items-center gap-3 rounded-2xl border border-[#514366] bg-[#272134] p-4 transition hover:border-[#B69AFF]">
-                {profileAvatar("h-12 w-12 text-lg")}
-                <div className="min-w-0">
-                  <p className="truncate font-medium">{displayName}</p>
-                  <p className="text-xs text-[#A39AAC]">View your profile</p>
-                </div>
-
-              </Link>
-            </div>
-
-            <div className="rounded-3xl border border-[#372B50] bg-[#181420] p-6">
-              <div className="mb-3 flex items-center justify-between">
-                <h2 className="text-xl font-bold">Your circle</h2>
-                <span className="text-xl text-[#B69AFF]">♡</span>
-              </div>
-
-              <p className="text-sm leading-6 text-[#A39AAC]">Follow friends, exchange music recommendations and discover what everyone is listening to.</p>
-              <div className="mt-5 rounded-xl border border-dashed border-[#514366] bg-[#272134]/50 p-4 text-center">
-                <p className="text-2xl text-[#B69AFF]">♫</p>
-                <p className="mt-2 text-sm font-medium">Social features coming soon</p>
-                <p className="mt-1 text-xs text-[#A39AAC]">Friend activity and reviews will appear here when available.</p>
-              </div>
-
-            </div>
-
-            <div className="rounded-3xl border border-[#514366] bg-linear-to-br from-[#372B50] to-[#181420] p-6">
-              <span className="text-2xl text-[#D8FF73]">★</span>
-              <h2 className="mt-3 text-xl font-bold">Every opinion matters.</h2>
-              <p className="mt-2 text-sm leading-6 text-[#A39AAC]">Song ratings, reviews and lyric discussions are part of the EchoSystem experience.</p>
-              <p className="mt-4 text-xs font-medium uppercase tracking-widest text-[#B69AFF]">Community features in progress</p>
-            </div>
-
-          </aside>
-        </div>
-
-        <footer className="flex flex-wrap justify-between gap-3 border-t border-[#372B50] py-6 text-xs text-[#A39AAC]">
-          <span>© 2026 EchoSystem</span>
-          <span>Find your frequency.</span>
-        </footer>
+          <div className="rounded-3xl border border-[#514366] bg-linear-to-br from-[#372B50] to-[#181420] p-6">
+            <span className="text-2xl text-[#D8FF73]">★</span>
+            <h2 className="mt-3 text-xl font-bold">Every opinion matters.</h2>
+            <p className="mt-3 text-sm leading-6 text-[#A39AAC]">Discover tracks, rate your favorites and share your perspective.</p>
+            <Link href="/discover" className="mt-5 inline-block text-sm font-semibold text-[#D8FF73] hover:underline">Explore tracks</Link>
+          </div>
+        </aside>
       </div>
 
+      <footer className="mx-auto flex max-w-7xl flex-wrap justify-between gap-3 px-5 pb-8 pt-4 text-xs text-[#8274B5] sm:px-8">
+        <span>© 2026 EchoSystem</span>
+        <span>Find your frequency.</span>
+      </footer>
     </main>
   );
 }

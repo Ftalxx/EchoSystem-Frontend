@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import ProfileReviews from "@/components/reviews/ProfileReviews";
 import { authClient } from "@/lib/auth-client";
 
 type Profile = {
@@ -617,6 +618,8 @@ export default function ProfilePage() {
               </section>
 
             )}
+
+            <ProfileReviews />
 
             {/* figma-inspired social layout */}
             <div className="grid gap-6 lg:grid-cols-[1fr_1.4fr_1fr]">
