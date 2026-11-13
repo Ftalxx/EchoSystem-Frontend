@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import StarRating from "@/components/reviews/StarRating";
 import {
   createReviewComment,
   deleteReview,
@@ -31,7 +32,7 @@ export default function ReviewCard({ review, currentProfileId, onUpdated, onDele
   const [editingComment, setEditingComment] = useState<string | null>(null);
   const [editingCommentText, setEditingCommentText] = useState("");
   const [editing, setEditing] = useState(false);
-  const [rating, setRating] = useState(review.rating);
+  const [rating, setRating] = useState(Math.max(1, Math.min(5, Math.round(review.rating))));
   const [text, setText] = useState(review.text);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -173,22 +174,32 @@ export default function ReviewCard({ review, currentProfileId, onUpdated, onDele
 
           {editing ? (
             <div className="mt-4 space-y-3 rounded-xl border border-[#514366] bg-[#272134] p-4">
-              <label className="block text-sm text-[#A39AAC]" htmlFor={`rating-${review._id}`}>Rating: {rating.toFixed(2)} / 5</label>
-              <input id={`rating-${review._id}`} type="range" min="1" max="5" step="0.25" value={rating} onChange={(event) => setRating(Number(event.target.value))} className="w-full accent-[#B69AFF]" />
+              <span className="block text-sm text-[#A39AAC]">Your rating</span>
+              <StarRating value={rating} onChange={setRating} disabled={busy} label="Edit rating" />
               <textarea aria-label="Edit review text" rows={4} maxLength={5000} value={text} onChange={(event) => setText(event.target.value)} className="w-full rounded-lg border border-[#514366] bg-[#181420] p-3 text-sm outline-none focus:border-[#B69AFF]" />
               <div className="flex gap-3">
                 <button type="button" disabled={busy || !text.trim()} onClick={() => void handleSave()} className="rounded-lg bg-[#B69AFF] px-4 py-2 text-sm font-semibold text-[#0D0B12] disabled:opacity-50">Save</button>
-                <button type="button" onClick={() => { setEditing(false); setText(review.text); setRating(review.rating); }} className="text-sm text-[#A39AAC]">Cancel</button>
+                <button type="button" onClick={() => { setEditing(false); setText(review.text); setRating(Math.round(review.rating)); }} className="text-sm text-[#A39AAC]">Cancel</button>
               </div>
             </div>
           ) : (
             <>
               <div className="mt-3 rounded-xl border border-[#514366] bg-[#272134] p-3">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs uppercase tracking-wider text-[#A39AAC]">Song review</span>
-                  <span className="text-sm font-semibold text-[#D8FF73]">★ {review.rating.toFixed(2)} / 5</span>
+                  <StarRating value={review.rating} />
                 </div>
-                <p className="mt-2 text-xs text-[#8274B5]">Track details pending feed metadata</p>
+                {review.song ? (
+                  <div className="mt-3 flex items-center gap-3">
+                    {review.song.release?.coverUrl ? (
+                      <div className="h-14 w-14 shrink-0 rounded-lg bg-cover bg-center" role="img" aria-label={`Artwork for ${review.song.title}`} style={{ backgroundImage: `url(${JSON.stringify(review.song.release.coverUrl)})` }} />
+                    ) : <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-[#372B50] text-[#D8FF73]">♫</div>}
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold">{review.song.title}</p>
+                      <p className="truncate text-xs text-[#A39AAC]">{review.song.artist?.name || "Unknown artist"}</p>
+                    </div>
+                  </div>
+                ) : <p className="mt-2 text-xs text-[#8274B5]">Song details unavailable in this view</p>}
               </div>
               <p className="mt-4 whitespace-pre-wrap break-words text-sm leading-7">{review.text}</p>
             </>

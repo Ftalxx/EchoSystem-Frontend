@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import StarRating from "@/components/reviews/StarRating";
 import { createReview } from "@/lib/reviews-api";
 import { searchSongs } from "@/lib/music-api";
 import type { Song } from "@/types/song";
@@ -17,7 +18,7 @@ export default function ReviewComposer({ initialSong = null, onCreated, onClose 
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Song[]>([]);
   const [searching, setSearching] = useState(false);
-  const [rating, setRating] = useState(4);
+  const [rating, setRating] = useState(5);
   const [text, setText] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -55,7 +56,7 @@ export default function ReviewComposer({ initialSong = null, onCreated, onClose 
       });
 
       setText("");
-      setRating(4);
+      setRating(5);
       setSelectedSong(null);
       setQuery("");
       setResults([]);
@@ -105,10 +106,9 @@ export default function ReviewComposer({ initialSong = null, onCreated, onClose 
       )}
 
       <form onSubmit={(event) => void handleSubmit(event)} className="space-y-3">
-        <label className="block text-sm text-[#A39AAC]" htmlFor="review-rating">Rating</label>
-        <div className="flex items-center gap-3">
-          <input id="review-rating" type="range" min="1" max="5" step="0.25" value={rating} onChange={(event) => setRating(Number(event.target.value))} className="min-w-0 flex-1 accent-[#B69AFF]" />
-          <span className="w-24 text-right text-sm font-semibold text-[#D8FF73]">★ {rating.toFixed(2)} / 5</span>
+        <div className="space-y-2">
+          <span className="block text-sm text-[#A39AAC]">Your rating</span>
+          <StarRating value={rating} onChange={setRating} disabled={saving} label="Your rating" />
         </div>
         <textarea aria-label="Your review" value={text} onChange={(event) => setText(event.target.value)} maxLength={5000} rows={4} placeholder="What did you think of this track?" className="w-full resize-y rounded-xl border border-[#514366] bg-[#272134] p-3 text-sm text-[#F0EBF8] outline-none placeholder:text-[#8274B5] focus:border-[#B69AFF]" />
         <div className="flex items-center justify-between gap-3">

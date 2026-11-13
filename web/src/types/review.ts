@@ -5,6 +5,16 @@ export type ReviewAuthor = {
   avatarUrl: string | null;
 };
 
+export type ReviewSong = {
+  _id: string;
+  provider: string;
+  providerTrackId: string;
+  title: string;
+  artist?: { name?: string };
+  release?: { title?: string; coverUrl?: string | null };
+  externalUrl?: string;
+};
+
 export type Review = {
   _id: string;
   profileId: string | null;
@@ -12,6 +22,7 @@ export type Review = {
   rating: number;
   text: string;
   author: ReviewAuthor | null;
+  song?: ReviewSong | null;
   createdAt: string;
   updatedAt: string;
 };
