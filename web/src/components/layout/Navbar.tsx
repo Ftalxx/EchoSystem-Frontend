@@ -2,6 +2,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 
@@ -33,7 +34,7 @@ export default function Navbar() {
 
   return (
     <header className="sticky top-0 z-50 border-b border-[#372B50] bg-[#0D0B12]/95 backdrop-blur-md">
-      <div className="mx-auto flex min-h-[88px] max-w-[1440px] items-center justify-between gap-6 px-5 md:px-8">
+      <div className="mx-auto flex min-h-22 max-w-360 items-center justify-between gap-6 px-5 md:px-8">
         <Link href="/" className="flex shrink-0 items-center gap-3">
           <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#372B50] text-[#D8FF73]">
             ◉
@@ -92,9 +93,12 @@ export default function Navbar() {
                 className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-full border border-[#8274B5] bg-[#372B50] font-semibold text-[#D8FF73] transition hover:border-[#D8FF73]"
               >
                 {user.image ? (
-                  <img
+                  <Image
                     src={user.image}
                     alt="Profile avatar"
+                    width={44}
+                    height={44}
+                    unoptimized
                     className="h-full w-full object-cover"
                   />
                 ) : (

@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { authClient } from "@/lib/auth-client";
 import SongCard from "@/components/songs/SongCard";
@@ -21,7 +20,6 @@ const genres = [
 const apiURL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 export default function DiscoverPage() {
-  const router = useRouter();
   const { data: session, isPending } = authClient.useSession();
   const userId = session?.user.id;
 
@@ -29,7 +27,6 @@ export default function DiscoverPage() {
   const [activeQuery, setActiveQuery] = useState("indie");
   const [songs, setSongs] = useState<Song[]>([]);
   const [loading, setLoading] = useState(true);
-  const [loggingOut, setLoggingOut] = useState(false);
   const [error, setError] = useState("");
   const [hasMore, setHasMore] = useState(false);
   const [page, setPage] = useState(1);
@@ -213,24 +210,6 @@ export default function DiscoverPage() {
     void searchSongs(term);
   }
 
-  async function handleLogout() {
-    setLoggingOut(true);
-
-    try {
-      const result = await authClient.signOut();
-      if (result.error) {
-        setError(result.error.message || "Could not log out");
-        return;
-      }
-      router.replace("/login");
-      router.refresh();
-    } catch {
-      setError("Could not log out");
-    } finally {
-      setLoggingOut(false);
-    }
-  }
-
   if (isPending) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#0D0B12]">
@@ -272,44 +251,6 @@ export default function DiscoverPage() {
 
   return (
     <main className="min-h-screen bg-[#0D0B12]">
-      {/* navigation */}
-      <header className="sticky top-0 z-30 border-b border-[#372B50] bg-[#0D0B12]/95 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-4 md:px-8">
-          <Link href="/" className="flex items-center gap-3 text-xl font-bold tracking-tight text-[#B69AFF]">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#372B50] text-[#D8FF73]">◉</span>
-            EchoSystem
-          </Link>
-          <nav className="hidden items-center gap-7 text-sm md:flex">
-            <Link href="/" className="text-[#A39AAC] hover:text-[#F0EBF8]">Home</Link>
-            <Link href="/discover" className="text-[#D8FF73]">Discover</Link>
-            <Link href="/profile" className="text-[#A39AAC] hover:text-[#F0EBF8]">Profile</Link>
-            <Link href="/surprise" className="rounded-full border border-[#D8FF73]/50 bg-[#D8FF73]/10 px-4 py-2 text-sm font-bold text-[#D8FF73] transition hover:bg-[#D8FF73] hover:text-[#0D0B12] hover:shadow-[0_0_20px_#D8FF7355]"><span className="mr-1">✦</span>Echo Shuffle</Link>
-
-          </nav>
-          <div className="flex items-center gap-3">
-            <div className="hidden text-right sm:block">
-              <p className="max-w-36 truncate text-sm font-medium">{displayName}</p>
-              <p className="text-xs text-[#A39AAC]">Your account</p>
-            </div>
-            <Link
-              href="/profile"
-              aria-label="View your profile"
-              title="View profile"
-              className="rounded-full transition hover:scale-105 hover:shadow-[0_0_16px_#B69AFF55] focus-visible:outline-2 focus-visible:outline-[#D8FF73]"
-            >
-              {profileAvatar("h-10 w-10")}
-            </Link>
-            <button
-              type="button"
-              onClick={handleLogout}
-              disabled={loggingOut}
-              className="rounded-xl border border-[#514366] px-3 py-2 text-xs text-[#A39AAC] transition hover:bg-[#272134] hover:text-white disabled:opacity-50"
-            >
-              {loggingOut ? "Leaving..." : "Log out"}
-            </button>
-          </div>
-        </div>
-      </header>
 
       <div className="mx-auto max-w-7xl space-y-8 px-5 py-8 md:px-8">
         {/* hero / amp panel */}

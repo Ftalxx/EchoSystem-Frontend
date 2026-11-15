@@ -42,17 +42,7 @@ export default function SurprisePage() {
 
   return (
     <main className="min-h-screen bg-[#0D0B12] text-[#F0EBF8]">
-      <header className="border-b border-[#372B50] bg-[#181420]">
-        <nav className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-4">
-          <Link href="/" className="text-xl font-bold text-[#B69AFF]">◉ EchoSystem</Link>
-          <div className="flex gap-5 text-sm text-[#A39AAC]">
-            <Link href="/" className="hover:text-white">Home</Link>
-            <Link href="/discover" className="hover:text-white">Discover</Link>
-            <Link href="/surprise" aria-current="page" className="text-[#D8FF73]">Echo Shuffle</Link>
-            <Link href="/profile" className="hover:text-white">Profile</Link>
-          </div>
-        </nav>
-      </header>
+      
 
       <div className="mx-auto max-w-4xl px-5 py-10 text-center">
         <p className="text-xs font-semibold uppercase tracking-[0.3em] text-[#D8FF73]">the discovery game</p>

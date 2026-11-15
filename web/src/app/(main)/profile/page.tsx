@@ -199,42 +199,6 @@ export default function ProfilePage() {
   return (
     <main className="min-h-screen bg-[#0D0B12] text-[#F0EBF8]">
 
-      {/* navigation */}
-      <header className="border-b border-[#372B50] bg-[#181420]">
-
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-6 py-5">
-
-          <Link
-            href="/"
-            className="text-2xl font-bold text-[#B69AFF]"
-          >
-
-            EchoSystem
-          </Link>
-
-
-          <nav className="flex items-center gap-5 text-sm">
-
-            <Link
-              href="/"
-              className="text-[#A39AAC] hover:text-[#B69AFF]"
-            >
-
-              Home
-            </Link>
-
-
-            <span className="text-[#D8FF73]">
-
-              Profile
-            </span>
-
-          </nav>
-
-        </div>
-
-      </header>
-
 
       <div className="mx-auto max-w-7xl px-5 py-8 md:px-8">
 
