@@ -52,9 +52,10 @@ EXPO_PUBLIC_WEB_URL=http://localhost:3000
 The phone must be able to open the API's `/health` endpoint. The Metro tunnel delivers the Expo bundle. Open verification and password reset links from Mailpit in the Windows browser when using the local web URL.
 
 - Tap **Search** in the header to search Deezer through Express.
-- Open **Profile Settings** to edit the account's profile.
-- Tap **Forgot your password?** on the sign-in screen to get a link to the existing web reset form.
-- **Continue with Google** appears in native builds outside Expo Go. The build must register `echosystem://`, and Google must be configured on the API with a callback URL the phone can reach. See [Better Auth's Expo guide](https://better-auth.com/docs/integrations/expo) and the [API Google setup](../api/README.md#google-login).
+- After verifying a new account and signing in, **My Profile** shows the username assigned by the API.
+- Open **Profile Settings** from **My Profile** or the account menu to edit the profile. Use **Reload profile** to fetch changes saved through the website.
+- Open **Create an account** to register in Expo Go. You can verify the email in Mailpit when testing locally, then sign in with email and password.
+- Tap **Forgot password?** to request an email. Open the link in your Windows browser to set a new password using the web reset form. Start the `web` service for local reset links.
 
 ## Editing
 
